@@ -16,7 +16,7 @@
     "pre_pad": 0.08,
     "post_pad": 0.25,
     "max_gap": 0.3,
-    "tail": 0.72,
+    "tail": 0.75,
     "min_shot": 0.5,
     "room_tone": null,
     "denoise_db": 18,

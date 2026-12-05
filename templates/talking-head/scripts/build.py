@@ -136,7 +136,7 @@ for n, (bi, ws) in enumerate(segments):
     src_in = max(src_in, min(ws[0]["s"] - 0.02, ws[0]["prev_e"] + 0.03))  # never back into the previous word
     # the last word: hold `tail` seconds after its sound really ends (not after Whisper's word box), so the hold is the
     # same for a crisp synthetic voice and a webcam voice with a long decay
-    src_out = (decay_end(ws[-1]["e"], ws[-1]["e"] + 0.6) + A.get("tail", 0.72)) if n == last else ws[-1]["e"] + A.get("post_pad", 0.25)
+    src_out = (decay_end(ws[-1]["e"], ws[-1]["e"] + 0.6) + A.get("tail", 0.75)) if n == last else ws[-1]["e"] + A.get("post_pad", 0.25)
     if n != last:  # never let the pad run into the next word in the take (a dropped word leaks in)
         cap_ = max(ws[-1]["e"] + 0.02, ws[-1]["next_s"] - 0.03)
         src_out = min(max(src_out, decay_end(ws[-1]["e"], ws[-1]["e"] + 0.5) + 0.06), cap_)
@@ -358,13 +358,13 @@ if cap:
         sg = np.convolve(np.pad(sg, r, mode="edge"), kk, "valid")[:len(mix)]
         voice_lv = voice_lv * 10 ** (sg / 20)
         mix = voice_lv * keep + bed * np.sqrt(1 - keep ** 2) if fill else voice_lv + bed
-# 3. The end: after the last word, fade the bed down 20 dB over 0.45 s, so the file ends on the word's own decay and
+# 3. The end: once the last word's sound has decayed, fade the bed down 20 dB over 0.3 s, so the file ends on the word's own decay and
 #    then quiet room tone (the release gate's ending check), never on a cut-off bed and never on digital zero.
 last_end = max(e for _, e in word_spans) if word_spans else len(mix) / SR
-i0 = int((last_end + A.get("fill_post", 0.25)) * SR)
+i0 = int((decay_end(cut[-1]["src_in"] + last_end - cut[-1]["out"], len(audio) / SR) - cut[-1]["src_in"] + cut[-1]["out"] + 0.05) * SR)
 if i0 < len(mix):
     fade = np.ones(len(mix))
-    i1 = min(len(mix), i0 + int(0.45 * SR))
+    i1 = min(len(mix), i0 + int(0.3 * SR))
     fade[i0:i1] = 10 ** (np.linspace(0, -20, i1 - i0) / 20)
     fade[i1:] = 10 ** (-20 / 20)
     mix = voice_lv * keep + bed * np.sqrt(1 - keep ** 2) * fade if fill else voice_lv * fade + bed * fade

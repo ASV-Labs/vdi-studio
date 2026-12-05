@@ -28,7 +28,7 @@ fluffed first line, an "um", a dropped sentence and a misheard word) so you can 
 | `source.vocab` | Names and jargon; helps the gate's transcription of the render spell them. |
 | `audio.pre_pad` / `post_pad` | Breath kept before / after each run of words (s, defaults 0.08 / 0.25; the cut also follows a word's real decay up to 0.5 s). Never runs into a neighbouring word. |
 | `audio.max_gap` | Pauses longer than this inside a beat are cut (s). |
-| `audio.tail` | Hold after the last word's sound ends (s, default 0.72; the end of the sound is measured, not taken from the transcript). Lands inside both VDI windows: quick gate 0.58-0.85 s, release gate 0.6-1.0 s. |
+| `audio.tail` | Hold after the last word's sound ends (s, default 0.75; the end of the sound is measured, not taken from the transcript). Lands inside both VDI windows: quick gate 0.58-0.85 s, release gate 0.6-1.0 s. |
 | `audio.min_shot` | No picture cut shorter than this (s). |
 | `audio.room_tone` | `[start, end]` of a silent stretch in the take, or `null` to find the quietest second automatically. |
 | `audio.denoise_db` | How far the denoiser may pull noise down (dB, default 18). It learns the noise from the room-tone second. |
