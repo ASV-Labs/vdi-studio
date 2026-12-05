@@ -124,14 +124,29 @@ filter graphs; Python + ffmpeg got audio and timing right first time; v2 cost ab
 visible version; and the VDI gate is what turned "done" into "good" (the re-cut failed 2 checks against the hand edit's 4,
 and its script check caught the cut clipping final consonants).
 
-## Limits, honestly
+## What the gate covers now
 
-- The talking-head cut was tuned on one presenter, one room and a webcam mic. Room-tone steps at joins (VDI
-  `G-JOIN-LEVEL`) remain on low-quality mics; the fix is at the source (better mic, 10 s of room tone per take).
-- A gate PASS is necessary, not sufficient. VDI lists what it can't check (face processing, whether a claim is true,
-  how a voice sounds); `ship` writes those into the ship notes as a by-hand checklist.
-- Single-model transcription mishears borderline words. Accept known mishearings in `src/vdi-accepted.txt`, and listen.
-- Tested on macOS (Apple silicon) and Ubuntu. Windows: use WSL.
+Three things used to be on a "known limits" list. They are now built in:
+
+- **Room tone at joins on cheap mics.** The talking-head build denoises the voice from the take's own room tone,
+  lays one continuous room-tone bed under every pause, rides the speech level, trims each join so both sides meet,
+  matches face brightness across jump cuts, keeps each word's real decay and fades the bed at the end. On a 42 s
+  webcam re-cut every join measured under 2 dB (largest 1.8 dB), with no loss of voice quality by DNSMOS (see below).
+  Two false FAILs we found in VDI on the way (room-tone floor read from word decays; one bad face-detector box) are
+  fixed upstream in [ASV-Labs/vdi#3](https://github.com/ASV-Labs/vdi/pull/3).
+- **The by-hand list.** `vdi-studio gate` now also runs an automated review on the render: voice quality against the
+  source take (Microsoft's DNSMOS P.835), captions against the face (OCR + face detector), evidence screens held and
+  readable, and a claims check against `src/claims.json`. `vdi-studio release` writes the VDI release-gate manifest
+  from the project and runs it (two more ASR models, OCR of every caption and evidence line, word endings and joins
+  against the source). What's left for people is the short list in the ship notes: an independent review, the owner's
+  OK, a look at the face on a phone, and a listen at the exact spots the machines disagree on.
+- **Mishearings.** Every transcript comes from two different speech models (Whisper small and NVIDIA Parakeet TDT
+  0.6B v2). Words they agree on stand; the few they don't become a listen list with times (2 of 105 words on the
+  webcam re-cut in [docs/benchmark.md](docs/benchmark.md)), so nobody listens to the whole take or accepts a mishearing blind.
+
+Still true: Tested on macOS (Apple silicon) and Ubuntu; Windows via WSL. The full release gate takes 5-10 minutes and
+downloads about 2 GB of models the first time. Nothing here can tell whether a claim is true, only that it has a
+source you named.
 
 ## Licences and credits
 
@@ -143,6 +158,11 @@ vdi-studio is [MIT](LICENSE). It builds on other people's work, each under its o
 - **[v2](https://github.com/agentnativeinc/v2)** (MIT, Agent Native Inc.) for versions and review.
 - **[VDI](https://github.com/ASV-Labs/vdi)** (code MIT, corpus CC BY 4.0, ASV Labs) for the quality gate.
 - **[faster-whisper](https://github.com/SYSTRAN/faster-whisper)** (MIT) and OpenAI Whisper weights (MIT) for transcripts.
+- **NVIDIA [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)** (CC BY 4.0), run with
+  **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)** (Apache 2.0), as the second speech model.
+- **Microsoft [DNSMOS P.835](https://github.com/microsoft/DNS-Challenge/tree/master/DNSMOS)** (CC BY 4.0) for the
+  voice quality score; **OpenCV** (Apache 2.0) Haar face detector; **Tesseract** (Apache 2.0) OCR.
+- Model files are downloaded by `vdi-studio setup` and checked against pinned sha256 sums; none are in this repo.
 - Fonts: **Barlow Semi Condensed** and **JetBrains Mono**, both SIL Open Font License 1.1 (licence text in each template's `src/licenses/`).
 - The example presenter, voice and screen are synthetic (drawn with Pillow, voiced by espeak-ng); see
   [`examples/talking-head/make_example.py`](examples/talking-head/make_example.py).

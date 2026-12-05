@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end smoke test: scaffold both templates, render every format, gate, save in v2 and ship.
+# End-to-end smoke test: scaffold both templates, render every format, gate (VDI + two-model transcript + automated
+# review), write the release manifest, save in v2 and ship.
 #   bash tests/smoke.sh                 (after vdi-studio setup)
 #   SMOKE_NO_V2=1 bash tests/smoke.sh   without v2: scaffold, render and gate only
 # Uses a throwaway workspace; prints the gate reports and fails on any non-zero step or gate FAIL.
@@ -29,6 +30,9 @@ for tpl in talking-head motion-graphics; do
   rc=0; "$VS" gate "$p" || rc=$?
   cat "$p"/src/gate/*.txt
   [ $rc = 0 ] || { echo "gate failed for $tpl (exit $rc)"; exit 1; }
+  step "$tpl: release-gate manifest (written from the project)"
+  "$VS" release "$p" --manifest-only
+  "$("$VS" python)" -m json.tool "$p"/src/gate/*-manifest.json >/dev/null
   if [ "${SMOKE_NO_V2:-0}" != 1 ]; then
     step "$tpl: v2 save + ship"
     (cd "$p" && v2 save -m "smoke test; gate: pass" --prompt "smoke test" --model ci --change "0:00-0:05 video smoke render")

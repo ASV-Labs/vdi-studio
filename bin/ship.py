@@ -136,9 +136,36 @@ def main():
         failed = rep.get("failed", [])
         lines.append(f"- {fmt}: VDI quick gate vs {rep['gate']['platform']}: **{rep['verdict']}**"
                      + (f", accepted: {', '.join(failed)} ({a.reason})" if failed else ""))
-    manual = out_rows[0][2].get("manual_still_required", []) if out_rows else []
-    if manual:
-        lines += ["", "## Still by hand (VDI can't check these)", ""] + [f"- [ ] **{m['id']}**: {m['rule']}" for m in manual]
+    # What's left for people: only what no measurement can stand in for, plus the specific spots the checks flagged.
+    todo = []
+    for fmt, dst, rep, *_ in out_rows:
+        rel_p = proj / f"src/gate/{fmt}-release.json"
+        rel = json.loads(rel_p.read_text()) if rel_p.is_file() else None
+        if rel and rel.get("studio", {}).get("sha256") == rep["gate"]["sha256"] and not rel["studio"].get("skip_asr"):
+            lines.append(f"- {fmt}: VDI release gate (manifest written by `vdi-studio release`): **{rel['verdict']}**"
+                         + ("" if rel["verdict"] == "PASS" else ", see src/gate/" + rel_p.name.replace(".json", ".md")))
+            if rel["verdict"] != "PASS":
+                todo.append(f"**RELEASE-GATE ({fmt})**: fix or justify each FAIL in src/gate/{fmt}-release.md: "
+                            + "; ".join(c.get("check", "") for c in rel["checks"] if c["status"] == "FAIL"))
+        else:
+            todo.append(f"**RELEASE-GATE ({fmt})**: run `vdi-studio release` on this render (5-10 min; writes the manifest for you)")
+        for d in (rep.get("asr") or {}).get("disputed", []):
+            todo.append(f"**LISTEN ({fmt}) {d['t']:.2f} s**: whisper heard {d['whisper']!r}, parakeet {d['parakeet']!r}"
+                        + (f", script says {d['script']!r}" if "script" in d else ""))
+        if (rep.get("asr") or {}).get("single_model"):
+            todo.append(f"**LISTEN ({fmt})**: only one speech model ran; listen to the whole file against the script")
+        for c in rep.get("checks", []):  # VDI quick-gate warnings (e.g. cuts the face detector couldn't measure)
+            if c["status"] == "WARN" and not c["id"].startswith("S-"):
+                where = "; ".join(f.get("detail", "") for f in c.get("findings", [])[:4])
+                todo.append(f"**{c['id']} ({fmt}, WARN)**: {c.get('note') or ''}" + (f" ({where})" if where else ""))
+        for c in (rep.get("review") or {}).get("checks", []):
+            if c["status"] in ("WARN", "NOT_RUN"):
+                where = "; ".join(f.get("detail", "") for f in c["findings"][:4])
+                todo.append(f"**{c['id']} ({fmt}, {c['status']})**: {c['detail'] or ''}" + (f" ({where})" if where else ""))
+    todo += ["**FACE**: no plastic skin or halo, by eye on a phone (the pipeline applies no face filter; a camera might)",
+             "**INDEPENDENT-REVIEW**: a person or agent that did not make the edit says READY",
+             "**OWNER**: the owner approves this exact file"]
+    lines += ["", "## Still by people", ""] + [f"- [ ] {t}" for t in dict.fromkeys(todo)]
     notes.write_text("\n".join(lines) + "\n")
     print(f"notes: {notes.relative_to(ws)}")
 

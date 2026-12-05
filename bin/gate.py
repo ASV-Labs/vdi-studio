@@ -6,8 +6,11 @@
 For each format in edit-spec.json it checks out/final-<format>.mp4 against the first platform in the spec's
 "platforms" list that takes that shape (9x16: youtube-shorts, tiktok, instagram-reels; 16x9: youtube-long;
 x and linkedin take either). If the project has src/script.txt it also transcribes the render
-(bin/transcribe.py) so VDI can compare what is said with the script.
-Accepted wording differences go in src/vdi-accepted.txt, one per line: said words => scripted words
+with two models (bin/transcribe.py: Whisper + Parakeet; words they disagree on make the listen list) so VDI can
+compare what is said with the script. Accepted wording differences go in src/vdi-accepted.txt, one per line:
+said words => scripted words
+Then the automated review (bin/review.py) runs: voice quality vs the source take (DNSMOS), captions vs the face,
+evidence holds and the claims check. A FAIL there fails the gate like a VDI FAIL.
 
 Writes src/gate/<format>.txt (the readable report) and src/gate/<format>.json (VDI's report plus the render's sha256,
 so ship.py can prove the gate ran on the exact file it exports). src/gate/ is plain text, so v2 keeps every version's
@@ -76,8 +79,8 @@ def main():
             stamp = cache / f"transcript-{fmt}.sha256"
             if not a.no_asr and not (tr.is_file() and stamp.is_file() and stamp.read_text().strip() == digest):
                 vocab = spec.get("source", {}).get("vocab", "")
-                r = subprocess.run([PY, str(Path(__file__).with_name("transcribe.py")), str(render), str(tr), "--vocab", vocab],
-                                   capture_output=True, text=True)
+                r = subprocess.run([PY, str(Path(__file__).with_name("transcribe.py")), str(render), str(tr), "--vocab", vocab,
+                                    "--script", str(script)], capture_output=True, text=True)
                 if r.returncode == 0:
                     stamp.write_text(digest + "\n")
                 else:
@@ -91,6 +94,25 @@ def main():
         if r.returncode not in (0, 1) or not raw.is_file():
             print(r.stdout[-2000:], r.stderr[-2000:]); worst = max(worst, 2); continue
         rep = json.loads(raw.read_text())
+        # two-model transcript: the spots the models disagree on are the listen list
+        cons_p = cache / f"transcript-{fmt}.consensus.json"
+        if cons_p.is_file() and "--transcript" in cmd:
+            rep["asr"] = json.loads(cons_p.read_text())
+        # automated review (the old by-hand list)
+        rv = subprocess.run([PY, str(Path(__file__).with_name("review.py")), str(proj), "--format", fmt],
+                            capture_output=True, text=True)
+        rv_p = proj / f"src/gate/{fmt}-review.json"
+        if rv_p.is_file() and rv.returncode in (0, 1):
+            rep["review"] = json.loads(rv_p.read_text())
+            rv_p.unlink()
+            for c in rep["review"]["checks"]:
+                rep["checks"].append({"id": c["id"], "status": c["status"], "measured": c["measured"],
+                                      "threshold": c["detail"] or "", "findings": c["findings"], "note": None})
+            rep["failed"] = rep.get("failed", []) + rep["review"]["failed"]
+            if rep["failed"]:
+                rep["verdict"] = "FAIL"
+        else:
+            print(f"[{fmt}] automated review could not run: {(rv.stderr or rv.stdout).strip().splitlines()[-1:]}")
         rep["gate"] = {"sha256": digest, "render": str(render.relative_to(proj)), "format": fmt, "platform": plat,
                        "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         (proj / f"src/gate/{fmt}.json").write_text(json.dumps(rep, indent=1))
@@ -98,12 +120,21 @@ def main():
                  + (f"  ({c['note']})" if c.get("note") else "") + "".join(
                      f"\n           {f['t']:>7.2f}s {f['detail']}" if isinstance(f.get("t"), (int, float)) else f"\n           {f['detail']}"
                      for f in c["findings"][:8]) for c in rep["checks"]]
+        asr = rep.get("asr") or {}
+        if asr.get("disputed"):
+            lines.append("\nLISTEN   the two speech models disagree here (everything else both heard the same):")
+            lines += [f"           {d['t']:>7.2f}s whisper {d['whisper']!r} / parakeet {d['parakeet']!r}"
+                      + (f" / script {d['script']!r}" if "script" in d else "") for d in asr["disputed"]]
+        elif asr.get("single_model"):
+            lines.append("\nLISTEN   one speech model only (run `vdi-studio setup` for the second): listen to the whole take")
         (proj / f"src/gate/{fmt}.txt").write_text(f"vdi check {render.name} --platform {plat}\n\n" + "\n".join(lines)
                                                   + f"\n\nVERDICT: {rep['verdict']}\n")
         fails = rep.get("failed", [])
         status = "PASS" if not fails else "FAIL " + ", ".join(fails)
         nr = [c["id"] for c in rep["checks"] if c["status"] == "NOT_RUN"]
         print(f"[{fmt}] {status}" + (f"   (not run: {', '.join(nr)})" if nr else "") + f"   report: src/gate/{fmt}.txt")
+        if asr.get("disputed"):
+            print(f"      listen: {len(asr['disputed'])} spots where the two speech models disagree (in the report)")
         for c in rep["checks"]:
             if c["status"] == "FAIL":
                 for f in c["findings"][:6]:

@@ -23,6 +23,12 @@ command -v vdi >/dev/null && ok vdi "$(vdi --version 2>/dev/null)" || miss vdi "
 if "$RT/venv/bin/python3" -c "import faster_whisper" 2>/dev/null; then ok faster-whisper "installed"; else opt faster-whisper "not installed: the gate skips its script check (vdi-studio setup installs it)"; fi
 M="${WHISPER_MODEL:-$HOME/.cache/vdi-studio/whisper-small-ct2}"
 if [ -f "$M/model.bin" ]; then ok whisper-model "$M"; else opt whisper-model "not found at $M: needed for transcribe and the script check (vdi-studio setup)"; fi
+P="${PARAKEET_MODEL:-$HOME/.cache/vdi-studio/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8}"
+if [ -f "$P/encoder.int8.onnx" ] && "$RT/venv/bin/python3" -c "import sherpa_onnx" 2>/dev/null; then ok parakeet "second speech model: $P"
+else opt parakeet "not installed: the gate's listen list is then the whole take (vdi-studio setup)"; fi
+D="${DNSMOS_MODEL:-$HOME/.cache/vdi-studio/dnsmos-sig_bak_ovr.onnx}"
+if [ -f "$D" ] && "$RT/venv/bin/python3" -c "import onnxruntime, cv2; cv2.CascadeClassifier" 2>/dev/null; then ok review "DNSMOS + OpenCV (automated review)"
+else opt review "DNSMOS model or onnxruntime/opencv missing: the review checks show NOT_RUN (vdi-studio setup)"; fi
 command -v vdi-studio >/dev/null && ok vdi-studio "on PATH" || opt vdi-studio "not on PATH: run vdi-studio setup, or use $ROOT/bin/vdi-studio"
 command -v claude >/dev/null && opt claude "Claude Code found (optional: claude mcp add vdi -- vdi mcp)" || opt agent "any coding agent works; see AGENTS.md"
 [ $bad = 0 ] && echo "All set." || echo "Fix the MISS lines, then run this again."

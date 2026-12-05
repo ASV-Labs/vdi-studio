@@ -7,7 +7,8 @@
 #                                             scaffold a project in $VDI_STUDIO_WORKSPACE/projects/ (default: ./workspace in this repo)
 #   vdi-studio transcribe <media> <out.json> [--vocab "names"]   word-timed transcript, offline
 #   vdi-studio render [project]               build + render every format (same as `bash scripts/render.sh`)
-#   vdi-studio gate [project]                 VDI quality gate on each render; reports in src/gate/
+#   vdi-studio gate [project]                 VDI quick gate + two-model transcript + automated review; reports in src/gate/
+#   vdi-studio release [project] [--skip-asr] VDI release gate with the manifest written from the project (5-10 min)
 #   vdi-studio ship [project] [--accept ID --reason "..."]      export delivery masters + ship notes
 #   vdi-studio python | home | version        print the Python it uses, the install folder, the version
 set -euo pipefail
@@ -19,7 +20,7 @@ export VDI_STUDIO_HOME="$ROOT"
 export PATH="$RT/venv/bin:$HOME/.local/bin:$PATH"
 PY=python3; [ -x "$RT/venv/bin/python3" ] && PY="$RT/venv/bin/python3"
 export VDI_STUDIO_PY="$PY"
-VERSION="0.1.0"
+VERSION="0.2.0"
 cmd="${1:-help}"; [ $# -gt 0 ] && shift
 case "$cmd" in
   setup)      exec bash "$ROOT/bin/setup.sh" "$@" ;;
@@ -28,6 +29,8 @@ case "$cmd" in
   transcribe) exec "$PY" "$ROOT/bin/transcribe.py" "$@" ;;
   render)     proj="${1:-.}"; [ $# -gt 0 ] && shift; cd "$proj"; exec bash scripts/render.sh "$@" ;;
   gate)       [ $# -eq 0 ] && set -- .; exec "$PY" "$ROOT/bin/gate.py" "$@" ;;
+  release)    exec "$PY" "$ROOT/bin/release.py" "$@" ;;
+  review)     exec "$PY" "$ROOT/bin/review.py" "$@" ;;
   ship)       [ $# -eq 0 ] && set -- .; exec "$PY" "$ROOT/bin/ship.py" "$@" ;;
   python)     echo "$PY" ;;
   home)       echo "$ROOT" ;;
