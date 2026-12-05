@@ -1,0 +1,78 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+  V2_REF: 57690401f1eb2abb054b7c34b5e86a6832bbb44d   # agentnativeinc/v2, built from source so CI is reproducible
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell (bash -n + shellcheck errors)
+        run: |
+          bash -n bin/*.sh bin/vdi-studio templates/*/scripts/render.sh tests/*.sh
+          shellcheck -S error bin/*.sh bin/vdi-studio templates/*/scripts/render.sh tests/*.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python (syntax + pyflakes-level errors)
+        run: |
+          python -m py_compile bin/*.py templates/*/scripts/build.py examples/talking-head/make_example.py
+          pipx run ruff check --select E9,F63,F7,F82 bin templates examples
+      - name: JSON
+        run: for f in templates/*/edit-spec.json templates/*/v2-config.json examples/talking-head/words-raw.json; do python -m json.tool "$f" >/dev/null; done
+      - name: No personal paths or secrets
+        run: |
+          ! grep -rIn --exclude-dir=.git -E '/Users/[a-z]|/home/[a-z]+/|BEGIN (RSA|OPENSSH) PRIVATE KEY|ghp_[A-Za-z0-9]{20}|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}' . | grep -v 'ci.yml'
+
+  smoke:
+    needs: lint
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: System tools
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q ffmpeg tesseract-ocr tesseract-ocr-eng
+          else
+            brew install ffmpeg tesseract
+          fi
+      - name: v2 (from source)
+        run: |
+          git clone -q https://github.com/agentnativeinc/v2 "$RUNNER_TEMP/v2" && cd "$RUNNER_TEMP/v2" && git checkout -q "$V2_REF"
+          (cd web && npm ci --no-audit --no-fund && npm run build)
+          mkdir -p "$HOME/.local/bin" && go build -o "$HOME/.local/bin/v2" ./cmd/v2
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          git config --global user.name ci && git config --global user.email ci@example.com
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/vdi-studio/whisper-small-ct2
+          key: whisper-small-ct2-v1
+      - name: vdi-studio setup
+        run: bin/vdi-studio setup
+      - name: Smoke test (both templates, both formats, gate, save, ship)
+        run: bash tests/smoke.sh

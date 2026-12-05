@@ -1,0 +1,81 @@
+{
+  "title": "Example: Ship video with agents",
+  "fps": 30,
+  "formats": [
+    "16x9",
+    "9x16"
+  ],
+  "platforms": [
+    "youtube-long",
+    "youtube-shorts",
+    "linkedin"
+  ],
+  "brand": {
+    "font_file": "imported/fonts/barlow-semi-condensed-latin-700-normal.woff2",
+    "font_family": "Barlow Semi Condensed",
+    "bg": "#0b0d14",
+    "bg2": "#1a2140",
+    "text": "#F4F8FF",
+    "muted": "#AEB6C8",
+    "accent": "#FF6B3D"
+  },
+  "background": {
+    "kind": "gradient"
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "kind": "title",
+      "start": 0,
+      "end": 3.5,
+      "text": "Your next video is a JSON file",
+      "anim": "rise",
+      "underline": true
+    },
+    {
+      "id": "how",
+      "kind": "bullets",
+      "start": 3.5,
+      "end": 9,
+      "heading": "One loop, any agent",
+      "items": [
+        "Write the spec",
+        "Render with Remotion",
+        "Gate with VDI",
+        "Review in v2"
+      ]
+    },
+    {
+      "id": "who",
+      "kind": "lower-third",
+      "start": 9,
+      "end": 12,
+      "name": "vdi-studio",
+      "role": "Agent-native video workflow"
+    },
+    {
+      "id": "cta",
+      "kind": "end",
+      "start": 12,
+      "end": 15,
+      "line1": "github.com/ASV-Labs/vdi-studio",
+      "line2": "Free tools, shipped fast"
+    }
+  ],
+  "audio": {
+    "music": "score",
+    "score": {
+      "bpm": 100,
+      "root_hz": 110
+    },
+    "music_db": 0,
+    "vo": null,
+    "vo_at": 0.0,
+    "sfx": [],
+    "fade_in": 0.3,
+    "fade_out": 1.2,
+    "target_lufs": -14.0,
+    "true_peak": -1.5
+  },
+  "notes": "Times are seconds in the finished video. Scene kinds: title, bullets, lower-third, media, end. Media paths are relative to assets/ (e.g. imported/broll.mp4)."
+}

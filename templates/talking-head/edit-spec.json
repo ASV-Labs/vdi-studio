@@ -1,0 +1,45 @@
+{
+  "title": "Example talking-head short",
+  "fps": 30,
+  "formats": ["9x16", "16x9"],
+  "platforms": ["youtube-shorts", "instagram-reels", "tiktok", "linkedin"],
+  "brand": { "bg": "#0b0d14" },
+  "source": {
+    "take": "assets/imported/take.mp4",
+    "words": "src/data/words-raw.json",
+    "face_center_x": 0.5,
+    "vocab": "JSON, Alex"
+  },
+  "audio": {
+    "target_lufs": -14.0,
+    "true_peak": -1.5,
+    "pre_pad": 0.08,
+    "post_pad": 0.16,
+    "max_gap": 0.3,
+    "tail": 0.85,
+    "min_shot": 0.5,
+    "room_tone": null,
+    "denoise_db": 12,
+    "bed_db": -6
+  },
+  "captions": {
+    "max_words": 3,
+    "font_px": 78,
+    "center_x": 0.46,
+    "top_y": 0.63,
+    "split_top_y": 0.5,
+    "accent": "#FF6B3D"
+  },
+  "name_card": { "name": "Alex Example", "role": "Synthetic presenter", "beat": "intro" },
+  "end_card": { "line1": "vdi-studio", "line2": "Star it on GitHub", "beat": "cta" },
+  "beats": [
+    { "id": "hook", "say": "Your next video is a JSON file." },
+    { "id": "intro", "say": "I'm Alex, and this presenter is synthetic." },
+    { "id": "demo", "say": "Here's what the screen looks like.",
+      "screen": { "kind": "image", "file": "imported/screen-1.png", "focus": [0, 0, 1600, 900] } },
+    { "id": "proof", "say": "One command, and it checks its own work.",
+      "screen": { "kind": "terminal", "type_on": true, "lines": ["~/demo $ vdi-studio gate", "PASS G-LOUDNESS -14.0 LUFS", "PASS G-TEXT-SIZE >= 28 px"] } },
+    { "id": "cta", "say": "Start the repo for the next one.", "caption": "Star the repo for the next one." }
+  ],
+  "layout": { "screen_left": 60, "screen_width": 860, "screen_top": 170, "split_top": 1000, "terminal_font_px": 40, "split_zoom": 1.85 }
+}
