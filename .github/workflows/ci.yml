@@ -73,10 +73,6 @@ jobs:
           path: ~/.cache/vdi-studio
           key: vdi-studio-models-v2   # Whisper small, Parakeet TDT 0.6B v2 int8, DNSMOS (setup checks each sha256)
       - name: vdi-studio setup
-        # Until ASV-Labs/vdi#3 merges, test against it: VDI main's G-FACE-MATCH can read one bad detector box as a
-        # colour jump on the example (seen on macOS). Switch back to main (delete this env) once it lands.
-        env:
-          VDI_REF: claude/join-floor-steady-pause
         run: bin/vdi-studio setup
       - name: Smoke test (both templates, both formats, gate, save, ship)
         run: bash tests/smoke.sh
