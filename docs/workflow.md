@@ -91,13 +91,42 @@ talking-head example in about 1.5 minutes; a 40 s talking head in about 3 minute
 ```bash
 vdi-studio gate
 ```
-Runs `vdi check` on each format against the first platform of that shape in the spec and, when the project has
-`src/script.txt`, transcribes the render so VDI compares what is said with the script. Reports go to
-`src/gate/<format>.txt` and `.json` (with the render's sha256), so every version in v2 carries its own gate result.
+Three passes over each rendered format, reported together in `src/gate/<format>.txt` and `.json` (with the render's
+sha256, so every version in v2 carries its own result):
+
+1. **VDI quick gate** (`vdi check`) against the first platform of that shape in the spec: format, length, loudness,
+   true peak, black frames, shot lengths, tail, digital silence, level across joins, text size and safe zones, PII,
+   face colour across cuts.
+2. **Two-model transcript** of the render (Whisper small + NVIDIA Parakeet TDT 0.6B v2) for VDI's script diff. Words
+   the two models agree on stand. Where they disagree, the spot goes on the report's LISTEN list with both readings
+   and the script's words. That list (usually a handful of words) is all anyone needs to listen to.
+3. **Automated review** (`bin/review.py`): `S-VOICE-QUALITY` (DNSMOS P.835 on the render vs the same speech in the
+   source take; fails if the processing made the voice worse), `S-CAPTION-FACE` (OCR + face detector twice a second:
+   no text on the face), `S-EVIDENCE-HOLD` (each screen beat on screen >= 1.6 s, text >= 28 px, still) and `S-CLAIMS`
+   (every sentence with a number, price or "free / only / first / fastest / no card" has an entry in
+   `src/claims.json`: `[{"says": "no card", "source": "docs/pricing.md", "quote": "no credit card required"}]`; a file
+   source must contain the quote, a URL is listed for a look).
+
 Exit 0 means every automated check passed; it does **not** mean "post it" (step 9).
 
 Read each FAIL as a to-do with a timestamp. Fix it in the spec or the build, re-render, re-gate. Don't game a check:
 in testing, a louder room-tone bed made JOIN-LEVEL pass by hiding speech from the gate. That's a worse video.
+
+What the talking-head build does to the audio, so joins pass on a cheap mic without hiding anything: a Wiener-style
+denoise using the take's quietest second as the noise profile (ffmpeg's `afftdn` did nothing measurable on a webcam
+take); one continuous room-tone bed at the take's own denoised level under every pause; a slow speech-level ride
+(at most 6 dB, 0.3 s smoothing); a per-join gain trim that meets both sides in the middle (capped at 4 dB); each word's
+real decay kept (found from the level and the energy above 3.5 kHz); the bed faded 20 dB after the last word. The
+picture side matches face brightness across jump cuts (webcams re-expose) with ramps capped at 12 %.
+
+### Release gate (once, on the render you mean to ship)
+```bash
+vdi-studio release            # 5-10 min; --skip-asr for a quick look without the speech models
+```
+Writes the `vdi release` manifest from the project (script, vocabulary as proper nouns, accepted deviations, the take
+as source audio, the caption band from the spec, and one evidence beat per screen: its `evidence` text, or a terminal's
+last line) to `src/gate/<format>-manifest.json`, runs the release gate and saves its report next to the quick gate's.
+`ship` reads it and lists any release FAIL in the ship notes to fix or justify.
 
 ### Step 6. Save a version
 One save per finished request, after render and gate:
@@ -137,8 +166,10 @@ AAC 48 kHz, faststart; never overwrites), re-measures loudness, writes `<slug>_v
 platform, its length ceiling and the disclosures to tick, and adds a changelog row to `brief.md` (save it with the next
 version). Posting stays with the owner unless they ask an agent to do it.
 
-Before posting, tick the "Still by hand" list in the ship notes: an independent look at the exact file (a person, or an
-agent that didn't make the edit), a listen at every flagged timestamp, and the owner's OK.
+Before posting, tick the "Still by people" list in the ship notes. It is short on purpose: an independent look at the
+exact file (a person, or an agent that didn't make the edit), a look at the face on a phone, a listen at each spot the
+two speech models disagreed on (with times), anything the review marked WARN, the release gate if it didn't run or
+failed, and the owner's OK.
 
 ## 4. Command sheet
 
@@ -150,6 +181,7 @@ agent that didn't make the edit), a listen at every flagged timestamp, and the o
 | Preview | `npx remotion studio` |
 | Render | `vdi-studio render` |
 | Gate | `vdi-studio gate` |
+| Release gate | `vdi-studio release` |
 | Save | `v2 save -m ... --prompt ... --model ... --change ...` |
 | Review | `v2 diff`, `v2 comments`, `v2 log` |
 | Go back | `v2 restore vN` |

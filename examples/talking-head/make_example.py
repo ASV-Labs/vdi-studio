@@ -86,7 +86,7 @@ def take(audio, tmp):
                           "-i", "-", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", str(tmp / "voice.f32"),
                           "-c:v", "libx264", "-preset", "slow", "-crf", "28", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
                           "-shortest", "-movflags", "+faststart", str(HERE / "take.mp4")], stdin=subprocess.PIPE)
-    cx, cy = W // 2, 560
+    cx, cy = W // 2, 470  # eyes near the upper third, chin at 2/3: room for captions under the face (S-CAPTION-FACE)
     for i in range(frames):
         im = bg.copy(); d = ImageDraw.Draw(im)
         sway = int(6 * np.sin(i / 37)); bob = int(4 * np.sin(i / 23))

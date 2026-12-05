@@ -4,15 +4,18 @@
 #   vdi-studio setup            (or: bash bin/setup.sh)
 #
 # Installs into runtime/ inside this repo (git-ignored):
-#   venv/                      Python with numpy, Pillow, faster-whisper and VDI (the quality gate, github.com/ASV-Labs/vdi)
+#   venv/                      Python with numpy, Pillow, faster-whisper, sherpa-onnx, onnxruntime, OpenCV and VDI with its
+#                              release-gate extras (the quality gate, github.com/ASV-Labs/vdi)
 #   vdi/                       VDI source (pinned by VDI_REF, default main)
 #   remotion-4.0.548/          one shared Remotion install; new projects link their node_modules here
-# the Whisper small model into ${WHISPER_MODEL:-~/.cache/vdi-studio/whisper-small-ct2} (about 250 MB, for captions
-# and the script check), and links bin/vdi-studio into ~/.local/bin.
+# into ~/.cache/vdi-studio: the Whisper small model (about 250 MB, for captions and the script check), NVIDIA's
+# Parakeet TDT 0.6B v2 int8 (about 480 MB download, the second speech model that checks Whisper; CC BY 4.0) and
+# Microsoft's DNSMOS P.835 model (1 MB, voice quality score; CC BY 4.0), and links bin/vdi-studio into ~/.local/bin.
 #
 # Needs: git, ffmpeg, tesseract, node 18+, python 3.10-3.13. macOS: brew install ffmpeg tesseract node python@3.12
 # Debian/Ubuntu: sudo apt-get install ffmpeg tesseract-ocr nodejs npm python3-venv
-# Env: SKIP_WHISPER=1 skips the model (the gate then skips its script check). VDI_REF=<tag|sha> pins VDI.
+# Env: SKIP_WHISPER=1 skips speech models (the gate then skips its script check). SKIP_PARAKEET=1 skips only the
+# second model (the listen list is then the whole take). VDI_REF=<tag|sha> pins VDI.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RT="$ROOT/runtime"; mkdir -p "$RT"
@@ -51,7 +54,10 @@ fi
 [ -x "$RT/venv/bin/python3" ] || "$PY" -m venv "$RT/venv"
 "$RT/venv/bin/pip" install -q --upgrade pip
 "$RT/venv/bin/pip" install -q numpy Pillow
+# onnxruntime: DNSMOS; opencv 4.x: face detection (OpenCV 5 drops the Haar cascades); sherpa-onnx: Parakeet
+"$RT/venv/bin/pip" install -q onnxruntime "opencv-python-headless>=4.8,<5" scipy pytesseract
 [ "${SKIP_WHISPER:-0}" = 1 ] || "$RT/venv/bin/pip" install -q faster-whisper
+[ "${SKIP_WHISPER:-0}" = 1 ] || [ "${SKIP_PARAKEET:-0}" = 1 ] || "$RT/venv/bin/pip" install -q sherpa-onnx
 if [ ! -d "$RT/vdi/.git" ]; then git clone -q https://github.com/ASV-Labs/vdi "$RT/vdi"; fi
 git -C "$RT/vdi" fetch -q origin "${VDI_REF:-main}" && git -C "$RT/vdi" checkout -q FETCH_HEAD
 "$RT/venv/bin/pip" install -q -e "$RT/vdi"
@@ -91,6 +97,37 @@ else
       echo "rerun with WHISPER_NPM_MIRROR=1 (third-party npm mirror, sha256-checked), or SKIP_WHISPER=1." >&2
       exit 1
     fi
+  fi
+fi
+
+sha() { (shasum -a 256 "$1" 2>/dev/null || sha256sum "$1") | awk '{print $1}'; }
+C="$HOME/.cache/vdi-studio"; mkdir -p "$C"
+
+say "DNSMOS P.835 (voice quality score, Microsoft, CC BY 4.0)"
+D="${DNSMOS_MODEL:-$C/dnsmos-sig_bak_ovr.onnx}"
+if [ -f "$D" ]; then echo "already at $D"; else
+  curl -fsSL -o "$D.part" https://raw.githubusercontent.com/microsoft/DNS-Challenge/master/DNSMOS/DNSMOS/sig_bak_ovr.onnx
+  [ "$(sha "$D.part")" = "269fbebdb513aa23cddfbb593542ecc540284a91849ac50516870e1ac78f6edd" ] || { rm -f "$D.part"; echo "DNSMOS checksum mismatch" >&2; exit 1; }
+  mv "$D.part" "$D"; echo "downloaded and verified"
+fi
+
+if [ "${SKIP_WHISPER:-0}" != 1 ] && [ "${SKIP_PARAKEET:-0}" != 1 ]; then
+  say "Parakeet TDT 0.6B v2 int8 (second speech model, NVIDIA, CC BY 4.0; via sherpa-onnx)"
+  P="${PARAKEET_MODEL:-$C/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8}"
+  if [ -f "$P/encoder.int8.onnx" ]; then echo "already at $P"; else
+    curl -fsSL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2 \
+      | tar xj -C "$(dirname "$P")"
+    [ "$(basename "$P")" = sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 ] || mv "$(dirname "$P")/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8" "$P"
+    rm -rf "$P/test_wavs"
+    while read -r want f; do
+      [ "$(sha "$P/$f")" = "$want" ] || { echo "Parakeet checksum mismatch on $f; deleting it" >&2; rm -rf "$P"; exit 1; }
+    done <<'SUMS'
+92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b encoder.int8.onnx
+4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41 decoder.int8.onnx
+77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428 joiner.int8.onnx
+ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d tokens.txt
+SUMS
+    echo "downloaded and verified"
   fi
 fi
 

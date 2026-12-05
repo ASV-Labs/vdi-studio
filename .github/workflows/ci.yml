@@ -70,8 +70,8 @@ jobs:
           git config --global user.name ci && git config --global user.email ci@example.com
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/vdi-studio/whisper-small-ct2
-          key: whisper-small-ct2-v1
+          path: ~/.cache/vdi-studio
+          key: vdi-studio-models-v2   # Whisper small, Parakeet TDT 0.6B v2 int8, DNSMOS (setup checks each sha256)
       - name: vdi-studio setup
         run: bin/vdi-studio setup
       - name: Smoke test (both templates, both formats, gate, save, ship)

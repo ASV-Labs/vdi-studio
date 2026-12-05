@@ -14,13 +14,13 @@
     "target_lufs": -14.0,
     "true_peak": -1.5,
     "pre_pad": 0.08,
-    "post_pad": 0.16,
+    "post_pad": 0.25,
     "max_gap": 0.3,
-    "tail": 0.85,
+    "tail": 0.75,
     "min_shot": 0.5,
     "room_tone": null,
-    "denoise_db": 12,
-    "bed_db": -6
+    "denoise_db": 18,
+    "bed_db": 0
   },
   "captions": {
     "max_words": 3,
@@ -41,5 +41,5 @@
       "screen": { "kind": "terminal", "type_on": true, "lines": ["~/demo $ vdi-studio gate", "PASS G-LOUDNESS -14.0 LUFS", "PASS G-TEXT-SIZE >= 28 px"] } },
     { "id": "cta", "say": "Start the repo for the next one.", "caption": "Star the repo for the next one." }
   ],
-  "layout": { "screen_left": 60, "screen_width": 860, "screen_top": 170, "split_top": 1000, "terminal_font_px": 40, "split_zoom": 1.85 }
+  "layout": { "screen_left": 60, "screen_width": 860, "screen_top": 170, "split_top": 1000, "terminal_font_px": 40, "split_zoom": 1.5, "split_crop_y": 0.12 }
 }

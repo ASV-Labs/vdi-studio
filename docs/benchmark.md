@@ -71,6 +71,7 @@ through `vdi check --platform youtube-shorts` and saved with `v2 save`.
 | v3 | "Make the screen text readable on a phone" | 138 lines, 3 files | **FAIL 3**: every picture check passes |
 | v4 | "Hit -14 LUFS, smooth the room tone, let it breathe after the last word" | 58 lines, 2 files | **FAIL 1**: room-tone steps at 4 of 22 joins; the script diff (first run) found 7 misheard words |
 | v5 | Fix clipped word endings ("fast" heard as "fat", "apps" as "app") and one wrong caption | 38 lines, 2 files | **FAIL 2**: room-tone steps at 4 of 22 joins; 2 words to check by ear |
+| v6 (vdi-studio 0.2.0) | "Make these not limitations anymore" (room tone, by-hand list, mishearings) | template + 3 new tools | **PASS**, every quick-gate check (largest join step 1.8 dB) with [vdi#3](https://github.com/ASV-Labs/vdi/pull/3); release gate 2 FAIL to justify (a head move after a jump cut; one word ending against a noisy room); listen list 2 words |
 
 | | Baseline hand edit | Remotion + v2, v5 |
 |---|---|---|
@@ -106,3 +107,23 @@ through `vdi check --platform youtube-shorts` and saved with `v2 save`.
 | 02 | Python/ffmpeg + v2 | 5 | 5 | 2 | 3 | 5 |
 | 03 | Remotion + v2 + VDI | 4 | 3 | 4 | 5 | 5 |
 | 03 | Baseline hand edit | 3 | n/a | 1 | 1 | 5 |
+
+## v0.2.0: the three limits, measured
+
+Same take, same spec, the template from 0.2.0 (`vdi-studio gate` and `vdi-studio release --skip-asr`):
+
+| | v5 (0.1.0) | v6 (0.2.0) |
+|---|---|---|
+| Quick gate | FAIL 2 (room tone at 4 joins, 2 words) | PASS (with vdi#3) |
+| Room-tone floor steps at joins (old VDI measure) | 4 joins over 4 dB | floor is one continuous bed; VDI fix in vdi#3 |
+| Largest speech step at a join | under 2 dB | 1.8 dB |
+| Voice quality, DNSMOS SIG / OVRL (take 3.59 / 3.00) | not measured | 3.50 / 3.13 |
+| Words to listen to | the whole take | 2 (where Whisper and Parakeet disagree) |
+| Release gate | not run | 11 PASS, 2 FAIL (listed in the ship notes) |
+| Things left for people | 7-item checklist | review, owner OK, a look at the face, 2 words |
+
+What we learned on the way: VDI's join check flagged room-tone steps on the *uncut* raw take (it read word decays as
+room tone), and one bad face-detector box read as a colour jump. Both are fixed upstream in vdi#3, with a selftest
+fixture and a lesson. The new captions-vs-face check found a real overlap in split screens (caption on the forehead)
+and the template now frames for it. A louder room-tone bed would also have passed the join check; it would have hidden
+speech, so the build never lets the bed exceed the take's own room level.
