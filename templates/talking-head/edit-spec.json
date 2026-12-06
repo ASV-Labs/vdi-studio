@@ -8,7 +8,7 @@
     "take": "assets/imported/take.mp4",
     "words": "src/data/words-raw.json",
     "face_center_x": 0.5,
-    "vocab": "JSON, Alex"
+    "vocab": "JSON, Timmeh"
   },
   "audio": {
     "target_lufs": -14.0,
@@ -30,11 +30,11 @@
     "split_top_y": 0.5,
     "accent": "#FF6B3D"
   },
-  "name_card": { "name": "Alex Example", "role": "Synthetic presenter", "beat": "intro" },
+  "name_card": { "name": "Timmeh", "role": "Synthetic presenter", "beat": "intro" },
   "end_card": { "line1": "vdi-studio", "line2": "Star it on GitHub", "beat": "cta" },
   "beats": [
     { "id": "hook", "say": "Your next video is a JSON file." },
-    { "id": "intro", "say": "I'm Alex, and this presenter is synthetic." },
+    { "id": "intro", "say": "I'm Timmeh, and this presenter is synthetic." },
     { "id": "demo", "say": "Here's what the screen looks like.",
       "screen": { "kind": "image", "file": "imported/screen-1.png", "focus": [0, 0, 1600, 900] } },
     { "id": "proof", "say": "One command, and it checks its own work.",
