@@ -26,7 +26,7 @@ SSML = """<speak>
 <break time="1500ms"/>
 So this is, um. <break time="700ms"/> Let me start again. <break time="1200ms"/>
 Your next video is a JSON file. <break time="900ms"/>
-I'm Alex, and this presenter is synthetic. <break time="800ms"/>
+I'm Timmeh, and this presenter is synthetic. <break time="800ms"/>
 Here's what the screen looks like. <break time="600ms"/>
 This sentence gets cut from the edit. <break time="900ms"/>
 One command, and it checks its own work. <break time="1400ms"/>
@@ -100,7 +100,7 @@ def take(audio, tmp):
             d.ellipse([cx + ex - 22 + sway, ey - (3 if blink else 18), cx + ex + 22 + sway, ey + (3 if blink else 18)], fill="#20242e")
         m = env[i]
         d.rounded_rectangle([cx - 60 + sway, cy + 110 + bob - int(4 + 34 * m), cx + 60 + sway, cy + 110 + bob + int(4 + 34 * m)],
-                            30, fill="#5a2630")
+                            30, fill="#8e4448")
         p.stdin.write(im.tobytes())
     p.stdin.close(); p.wait()
 
